@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Eye Typing Calibration</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='calibration.css') }}">
+</head>
+<body>
+
+  <div class="div-dot">
+    <button class="tl"></button>
+    <button class="tc"></button>
+    <button class="tr"></button>
+
+    <button class="cl"></button>
+    <button class="cc"></button>
+    <button class="cr"></button>
+
+    <button class="bl"></button>
+    <button class="bc"></button>
+    <button class="br"></button>
+  </div>
+
+
+  <script>
+    (function () {
+      if (!window.FaceMesh) return;
+
+      const OriginalFaceMesh = window.FaceMesh;
+
+      window.FaceMesh = function (config = {}) {
+        return new OriginalFaceMesh({
+          ...config,
+          locateFile: (file) =>
+            "https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/" + file
+        });
+      };
+
+      window.FaceMesh.prototype = OriginalFaceMesh.prototype;
+    })();
+  </script>
+
+
+  <script src="https://webgazer.cs.brown.edu/webgazer.js"></script>
+
+  <script src="{{ url_for('static', filename='calibration.js') }}"></script>
+
+</body>
+</html>

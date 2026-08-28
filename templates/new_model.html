@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Web Eye Typing (FaceLandmarks → Gaze) + Sequential Logs</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;background:#0b0f14;color:#e8eef6}
+    header{padding:14px 16px;border-bottom:1px solid #1b2430;display:flex;gap:12px;align-items:center}
+    header button{background:#1c2b3a;color:#e8eef6;border:1px solid #2a3c50;padding:10px 12px;border-radius:10px;cursor:pointer}
+    header button:hover{background:#23364a}
+    header .pill{padding:6px 10px;border-radius:999px;border:1px solid #2a3c50;color:#a7c1dd;font-size:12px}
+    .wrap{display:grid;grid-template-columns: 380px 1fr; gap:12px; padding:12px}
+    .panel{background:#0f1620;border:1px solid #1b2430;border-radius:14px;padding:12px}
+    .panel h3{margin:0 0 10px 0;font-size:14px;color:#cfe3fb}
+    #videoWrap{position:relative; width:100%; aspect-ratio: 4/3; background:#000; border-radius:12px; overflow:hidden}
+    video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+    canvas{position:absolute;inset:0;pointer-events:none}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .row > *{flex:1}
+    .info{font-size:12px;color:#9fb6cf;line-height:1.35}
+    .kbd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+    .key{background:#142233;border:1px solid #223247;border-radius:16px;height:74px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700}
+    .key.active{outline:3px solid rgba(255,205,0,.5)}
+    .key.expanded{background:#162b41}
+    .inputRow{display:flex;gap:10px;align-items:center;margin-top:10px}
+    input{width:100%;padding:12px 12px;border-radius:12px;border:1px solid #23364a;background:#0b0f14;color:#e8eef6}
+    #target{font-weight:800;color:#ffd34d}
+    .dot{position:fixed;width:22px;height:22px;border-radius:50%;background:rgba(255,60,60,.95);border:2px solid #fff;pointer-events:none;z-index:9999;display:none}
+    .ring{position:fixed;width:46px;height:46px;border-radius:50%;border:4px solid rgba(111,106,5,0.85);box-shadow:0 0 10px rgba(111,106,5,0.8);
+      transform:scale(0);pointer-events:none;z-index:9998;transition:transform .08s linear,border-color .12s linear}
+    .calibPoint{position:fixed;width:26px;height:26px;border-radius:50%;background:#1ec8ff;transform:translate(-50%,-50%);box-shadow:0 0 18px rgba(30,200,255,.65);z-index:9997}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+<header>
+  <button id="btnStart">Start Camera</button>
+  <button id="btnCalib">Calibration</button>
+  <button id="btnRun">Run Typing</button>
+  <button id="btnSave">Save Session ZIP</button>
+  <span class="pill" id="status">idle</span>
+  <span class="pill">Target: <span id="target">—</span></span>
+</header>
+
+<div class="wrap">
+  <div class="panel">
+    <h3>Protocol</h3>
+    <div class="info">
+      <ol>
+        <li>Start Camera</li>
+        <li>Calibration (9 points recommended; dwell each dot)</li>
+        <li>Run Typing (dwell keys)</li>
+        <li>Save Session ZIP (exports sequential logs)</li>
+      </ol>
+      <p><b>Exports:</b> events.tsv, aligned_samples.tsv, sequence.jsonl (+ optional frame-free, lightweight logging).</p>
+    </div>
+
+    <h3>Typed</h3>
+    <div class="inputRow">
+      <input id="typed" placeholder="typed text..." readonly />
+    </div>
+
+    <h3>Keyboard</h3>
+    <div class="kbd" id="kbd">
+      <div class="key" data-k="af">A–F</div>
+      <div class="key" data-k="gl">G–L</div>
+      <div class="key" data-k="mr">M–R</div>
+      <div class="key" data-k="sx">S–X</div>
+      <div class="key" data-k="yz">Y–Z?.,!</div>
+      <div class="key" data-k="dlt">DEL</div>
+      <div class="key" data-k="save" style="grid-column:1/4;height:58px;font-size:16px;">Save (button above)</div>
+    </div>
+
+    <div class="info" style="margin-top:10px;">
+      <b>Note:</b> This demo uses a calibrated mapping from facial/eye landmarks to screen coordinates. It is a strong alternative to WebGazer for research-grade control. :contentReference[oaicite:4]{index=4}
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Webcam + Overlay</h3>
+    <div id="videoWrap">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="info" id="debug" style="margin-top:10px;"></div>
+  </div>
+</div>
+
+<div class="dot" id="dot"></div>
+<div class="ring" id="ring"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+<script type="module">
+  import * as tf from "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.esm.min.js";
+  import * as faceLandmarks from "https://cdn.jsdelivr.net/npm/@tensorflow-models/face-landmarks-detection@1.0.6/dist/face-landmarks-detection.esm.js";
+
+  
+  const SEP = "\t";
+  const NL  = "\r\n";      
+  const DWELL_EXPAND = 550;
+  const DWELL_TYPE   = 550;
+
+  const GROUPS = {
+    af: ['A','B','C','D','E','F'],
+    gl: ['G','H','I','J','K','L'],
+    mr: ['M','N','O','P','Q','R'],
+    sx: ['S','T','U','V','W','X'],
+    yz: ['Y','Z','.',',','!','?']
+  };
+  const INITIAL = { af:'A–F', gl:'G–L', mr:'M–R', sx:'S–X', yz:'Y–Z?.,!', dlt:'DEL' };
+
+  const WORDS = ["AMI","TUI","SE","HA","NA","ETA","OTA","KI","BOL","AJ","KAL","RAT","DIN","KE","KEN"];
+
+
+  const btnStart = document.getElementById("btnStart");
+  const btnCalib = document.getElementById("btnCalib");
+  const btnRun   = document.getElementById("btnRun");
+  const btnSave  = document.getElementById("btnSave");
+
+  const statusEl = document.getElementById("status");
+  const targetEl = document.getElementById("target");
+  const typedEl  = document.getElementById("typed");
+
+  const video = document.getElementById("video");
+  const overlay = document.getElementById("overlay");
+  const ctx = overlay.getContext("2d");
+  const debug = document.getElementById("debug");
+
+  const dot = document.getElementById("dot");
+  const ring = document.getElementById("ring");
+
+  const kbd = document.getElementById("kbd");
+  const keys = [...kbd.querySelectorAll(".key")];
+
+
+  let model = null; 
+  let camStream = null;
+  let running = false;
+  let inCalibration = false;
+
+  let expandedGroup = null;
+  let currentFocus = null;
+  let focusStart = 0;
+
+  let typedText = "";
+  let targetWord = "";
+
+  let gazeSamples = []; 
+  let eventLog = [];    
+
+  let lastCommitted = { ts:null, char:"", key:"", typed:"" };
+
+  let calibPoints = [];
+  let calibIndex = 0;
+  const CALIB_GRID = [
+    [0.1,0.1],[0.5,0.1],[0.9,0.1],
+    [0.1,0.5],[0.5,0.5],[0.9,0.5],
+    [0.1,0.9],[0.5,0.9],[0.9,0.9]
+  ];
+  const CALIB_SAMPLES_PER_POINT = 20;
+
+ 
+  let W = null; 
+
+  function csvEscape(v){
+    const s = String(v ?? "");
+    return s.replaceAll("\t"," ").replaceAll("\r"," ").replaceAll("\n"," ");
+  }
+
+  function logEvent(type, payload = {}){
+    const ts = Date.now();
+    const row = {
+      ts, type,
+      target: targetWord,
+      typed: typedText,
+      expandedGroup: expandedGroup ?? "",
+      currentFocus: currentFocus ?? "",
+      ...payload
+    };
+    eventLog.push(row);
+    if(type==="char_commit" || type==="delete_commit"){
+      lastCommitted = { ts, char: row.char || "", key: row.key || "", typed: row.after || typedText };
+    }
+  }
+
+  function pickWord(){
+    targetWord = WORDS[Math.floor(Math.random()*WORDS.length)];
+    targetEl.textContent = targetWord;
+    logEvent("target_word_set", { target: targetWord });
+  }
+
+  function collapseGroups(){
+    expandedGroup = null;
+    for(const el of keys){
+      const k = el.dataset.k;
+      if(k==="save") continue;
+      el.classList.remove("expanded");
+      el.textContent = INITIAL[k] || "";
+    }
+    logEvent("group_collapse", {});
+  }
+
+  function clearHighlights(){
+    keys.forEach(el=>el.classList.remove("active"));
+  }
+
+  function setFocus(k){
+    currentFocus = k;
+    focusStart = Date.now();
+    clearHighlights();
+    if(k){
+      const el = keys.find(x=>x.dataset.k===k);
+      if(el) el.classList.add("active");
+    }
+    logEvent("focus", { key: k ?? "" });
+  }
+
+  function expandGroup(k){
+    expandedGroup = k;
+    const letters = GROUPS[k] || [];
+    const order = ["af","gl","mr","sx","yz","dlt"];
+    order.forEach((kk, i)=>{
+      const el = keys.find(x=>x.dataset.k===kk);
+      if(!el) return;
+      el.classList.add("expanded");
+      el.textContent = letters[i] || (kk==="dlt" ? "DEL" : "");
+    });
+    logEvent("group_expand", { key:k, group:k });
+  }
+
+  function showRing(x,y,p){
+    const hue = Math.floor(p*120);
+    ring.style.left = (x-23)+"px";
+    ring.style.top  = (y-23)+"px";
+    ring.style.borderColor = `hsl(${hue},100%,50%)`;
+    ring.style.transform = `scale(${Math.max(0.35,p)})`;
+  }
+  function hideRing(){ ring.style.transform="scale(0)"; }
+
+  function keyAt(x,y){
+    for(const el of keys){
+      const k = el.dataset.k;
+      if(k==="save") continue;
+      const r = el.getBoundingClientRect();
+      if(x>=r.left && x<=r.right && y>=r.top && y<=r.bottom) return k;
+    }
+    return null;
+  }
+
+  function commitKey(k){
+    if(!expandedGroup) return;
+    const el = keys.find(x=>x.dataset.k===k);
+    const ch = (el?.textContent || "").trim();
+    if(!ch) return;
+
+    const before = typedText;
+    if(ch==="DEL"){
+      typedText = typedText.slice(0,-1);
+      typedEl.value = typedText;
+      logEvent("delete_commit", { key:k, char:"DEL", before, after: typedText });
+    }else{
+      typedText += ch;
+      typedEl.value = typedText;
+      logEvent("char_commit", { key:k, char:ch, before, after: typedText });
+    }
+    collapseGroups();
+    setFocus(null);
+  }
+
+  
+  function getEyeFeatureVector(face){
+   
+    const kp = face.keypoints; 
+    if(!kp || kp.length < 200) return null;
+
+
+    function P(i){ const p = kp[i]; return {x:p.x, y:p.y}; }
+    const L_outer = P(33),  L_inner = P(133);
+    const R_outer = P(362), R_inner = P(263);
+
+    let L_iris = null, R_iris = null;
+
+    if(kp.length >= 478){
+      const li = [468,469,470,471,472].map(P);
+      const ri = [473,474,475,476,477].map(P);
+      L_iris = { x: li.reduce((a,p)=>a+p.x,0)/li.length, y: li.reduce((a,p)=>a+p.y,0)/li.length };
+      R_iris = { x: ri.reduce((a,p)=>a+p.x,0)/ri.length, y: ri.reduce((a,p)=>a+p.y,0)/ri.length };
+    } else {
+      L_iris = { x: (L_outer.x+L_inner.x)/2, y:(L_outer.y+L_inner.y)/2 };
+      R_iris = { x: (R_outer.x+R_inner.x)/2, y:(R_outer.y+R_inner.y)/2 };
+    }
+
+    function dist(a,b){ const dx=a.x-b.x, dy=a.y-b.y; return Math.hypot(dx,dy); }
+
+    const L_w = dist(L_outer,L_inner);
+    const R_w = dist(R_outer,R_inner);
+
+    const L_offx = (L_iris.x - L_outer.x) / (L_w || 1);
+    const L_offy = (L_iris.y - L_outer.y) / (L_w || 1);
+    const R_offx = (R_iris.x - R_outer.x) / (R_w || 1);
+    const R_offy = (R_iris.y - R_outer.y) / (R_w || 1);
+
+    const midx = ((L_iris.x + R_iris.x)/2);
+    const midy = ((L_iris.y + R_iris.y)/2);
+
+    return [
+      L_offx, L_offy,
+      R_offx, R_offy,
+      L_w, R_w,
+      midx, midy
+    ];
+  }
+
+ 
+  function trainRidge(samples, lambda=1e-2){
+    const n = samples.length;
+    if(n < 30) return null;
+
+    const d = samples[0].f.length;
+    const X = tf.tensor2d(samples.map(s => [...s.f, 1]), [n, d+1], "float32");
+    const Y = tf.tensor2d(samples.map(s => [s.x, s.y]), [n, 2], "float32");
+
+    const Xt = X.transpose();
+    const XtX = Xt.matMul(X);
+    const I = tf.eye(d+1).mul(lambda);
+    const inv = tf.linalg.inv(XtX.add(I));
+    const W = inv.matMul(Xt).matMul(Y); 
+
+    X.dispose(); Y.dispose(); Xt.dispose(); XtX.dispose(); I.dispose(); inv.dispose();
+    return W;
+  }
+
+  function predictXY(f){
+    if(!W) return null;
+    const x = tf.tensor2d([[...f,1]], [1, f.length+1], "float32");
+    const y = x.matMul(W);
+    const out = y.dataSync();
+    x.dispose(); y.dispose();
+    return {x: out[0], y: out[1]};
+  }
+
+  
+  async function init(){
+    status("loading model…");
+    model = await faceLandmarks.createDetector(
+      faceLandmarks.SupportedModels.MediaPipeFaceMesh,
+      { runtime: "tfjs", refineLandmarks: true } 
+    );
+    status("model ready");
+  }
+
+  async function startCamera(){
+    if(!model) await init();
+    status("starting camera…");
+
+    camStream = await navigator.mediaDevices.getUserMedia({video:true, audio:false});
+    video.srcObject = camStream;
+    await new Promise(r => video.onloadedmetadata = r);
+
+    overlay.width = video.videoWidth;
+    overlay.height = video.videoHeight;
+
+    status("camera ready");
+  }
+
+
+  let calibEl = null;
+  let calibDwellStart = 0;
+  let calibSamplesCount = 0;
+
+  function showCalibPoint(nx, ny){
+    if(!calibEl){
+      calibEl = document.createElement("div");
+      calibEl.className = "calibPoint";
+      document.body.appendChild(calibEl);
+    }
+    const x = Math.round(nx * window.innerWidth);
+    const y = Math.round(ny * window.innerHeight);
+    calibEl.style.left = x + "px";
+    calibEl.style.top  = y + "px";
+    return {x,y};
+  }
+
+  function hideCalibPoint(){
+    if(calibEl){
+      calibEl.remove();
+      calibEl = null;
+    }
+  }
+
+  async function startCalibration(){
+    if(!camStream) await startCamera();
+    inCalibration = true;
+    running = true;
+
+    calibPoints = [];
+    calibIndex = 0;
+    calibSamplesCount = 0;
+    calibDwellStart = 0;
+
+    logEvent("calibration_start", { n_points: CALIB_GRID.length, samples_per_point: CALIB_SAMPLES_PER_POINT });
+    status("calibrating… dwell the dots");
+
+    requestAnimationFrame(loop);
+  }
+
+
+  async function startTyping(){
+    if(!camStream) await startCamera();
+    inCalibration = false;
+    running = true;
+
+    if(!W){
+      alert("Please calibrate first (Calibration button).");
+      return;
+    }
+    pickWord();
+    collapseGroups();
+    setFocus(null);
+    status("typing…");
+    requestAnimationFrame(loop);
+  }
+
+ 
+  async function loop(){
+    if(!running) return;
+
+    ctx.clearRect(0,0,overlay.width,overlay.height);
+
+    const faces = await model.estimateFaces(video, {flipHorizontal:true});
+    if(!faces || faces.length===0){
+      debug.textContent = "No face detected.";
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    const f = getEyeFeatureVector(faces[0]);
+    if(!f){
+      debug.textContent = "No eye features.";
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    const pred = W ? predictXY(f) : null;
+
+    debug.textContent = `calib=${inCalibration}  samples=${calibPoints.length}  W=${!!W}  typed="${typedText}"`;
+
+    if(inCalibration){
+      const [nx,ny] = CALIB_GRID[calibIndex];
+      const dotPos = showCalibPoint(nx,ny);
+      
+      const now = Date.now();
+
+      if(!calibDwellStart) calibDwellStart = now;
+
+      calibPoints.push({ f, x: dotPos.x, y: dotPos.y });
+      calibSamplesCount++;
+
+      if(calibSamplesCount >= CALIB_SAMPLES_PER_POINT){
+        logEvent("calibration_point_done", { index: calibIndex, x: dotPos.x, y: dotPos.y, n: calibSamplesCount });
+        calibIndex++;
+        calibSamplesCount = 0;
+
+        if(calibIndex >= CALIB_GRID.length){
+          hideCalibPoint();
+          inCalibration = false;
+          running = false;
+
+          status("training mapping…");
+          W = trainRidge(calibPoints, 1e-2);
+          logEvent("calibration_train_done", { n_samples: calibPoints.length, d: f.length });
+
+          status(W ? "calibration complete" : "calibration failed");
+          alert(W ? "Calibration complete. Now click Run Typing." : "Calibration failed (need more samples / better face detection).");
+          return;
+        }
+      }
+
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    if(pred){
+      dot.style.display = "block";
+      dot.style.left = (pred.x - 11) + "px";
+      dot.style.top  = (pred.y - 11) + "px";
+
+      const ts = Date.now();
+
+     
+      const charIndex = eventLog.filter(e=>e.type==="char_commit").length;
+
+      gazeSamples.push({
+        ts, x: pred.x, y: pred.y,
+        target: targetWord,
+        typed_so_far: typedText,
+        char_index: charIndex,
+        label_char: lastCommitted.char || "",
+        label_event_ts: lastCommitted.ts || "",
+        label_event_type: lastCommitted.ts ? "commit" : "start"
+      });
+      if(gazeSamples.length > 30000) gazeSamples.splice(0, gazeSamples.length-30000);
+
+      const k = keyAt(pred.x, pred.y);
+      if(k){
+        const dwell = expandedGroup ? DWELL_TYPE : DWELL_EXPAND;
+        const elapsed = Date.now() - focusStart;
+        const p = Math.min(elapsed / dwell, 1);
+        showRing(pred.x, pred.y, p);
+
+        if(k === currentFocus){
+          if(!expandedGroup && elapsed > DWELL_EXPAND){
+            expandGroup(k);
+          }else if(expandedGroup && elapsed > (DWELL_EXPAND + DWELL_TYPE)){
+            commitKey(k);
+            focusStart = Date.now() + 650;
+            hideRing();
+          }
+        }else{
+          setFocus(k);
+        }
+      }else{
+        setFocus(null);
+        clearHighlights();
+        hideRing();
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+
+  async function saveZip(){
+    if(gazeSamples.length < 10){
+      alert("No session data yet. Run Typing first.");
+      return;
+    }
+
+    logEvent("save_session", {});
+    const zip = new JSZip();
+    const folder = zip.folder("data").folder("participant_unknown").folder(`session1`);
+
+    const eventsTsv =
+      ["ts","type","target","typed","expandedGroup","currentFocus","key","char","before","after"].join(SEP) + NL +
+      eventLog.map(e => [
+        e.ts, e.type, e.target, e.typed, e.expandedGroup, e.currentFocus, e.key||"", e.char||"", e.before||"", e.after||""
+      ].map(csvEscape).join(SEP)).join(NL);
+
+    const alignedTsv =
+      ["ts","x","y","target","typed_so_far","char_index","label_char","label_event_ts","label_event_type"].join(SEP) + NL +
+      gazeSamples.map(s => [
+        s.ts, s.x, s.y, s.target, s.typed_so_far, s.char_index, s.label_char, s.label_event_ts, s.label_event_type
+      ].map(csvEscape).join(SEP)).join(NL);
+
+    const labelSeq = eventLog.filter(e=>e.type==="char_commit").map(e=>e.char);
+    const seqJson = JSON.stringify({
+      session: 1,
+      target_word: targetWord,
+      final_typed: typedText,
+      label_sequence: labelSeq,
+      events: eventLog,
+      samples: gazeSamples.map(s=>({t:s.ts,x:s.x,y:s.y,ci:s.char_index,lc:s.label_char}))
+    });
+
+    folder.file("events.tsv", eventsTsv);
+    folder.file("aligned_samples.tsv", alignedTsv);
+    folder.file("sequence.jsonl", seqJson + "\n");
+
+    const blob = await zip.generateAsync({type:"blob"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `session1_sequential.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    alert("Saved ZIP with sequential logs (TSV + JSONL).");
+  }
+
+  function status(s){ statusEl.textContent = s; }
+
+  
+  btnStart.onclick = async ()=>{ try{ await startCamera(); }catch(e){ alert(String(e)); } };
+  btnCalib.onclick = async ()=>{ try{ await startCalibration(); }catch(e){ alert(String(e)); } };
+  btnRun.onclick   = async ()=>{ try{ await startTyping(); }catch(e){ alert(String(e)); } };
+  btnSave.onclick  = async ()=>{ try{ await saveZip(); }catch(e){ alert(String(e)); } };
+
+  pickWord();
+  collapseGroups();
+  status("idle");
+</script>
+</body>
+</html>

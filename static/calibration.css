@@ -1,0 +1,114 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  font-weight: bold;
+  width:    100vw;
+  height:   100vh;
+  overflow: hidden;
+  background: rgb(231, 233, 235);
+}
+
+
+.tl, .tc, .tr,
+.cl, .cc, .cr,
+.bl, .bc, .br {
+  width:            clamp(28px, 3vmin, 44px);
+  height:           clamp(28px, 3vmin, 44px);
+  border-radius:    50%;
+  background-color: rgb(252, 255, 90);
+  cursor:           pointer;
+  border:           2px solid rgba(0, 0, 0, 0.25);
+  box-shadow:       0 0 10px rgba(0, 0, 0, 0.22);
+  position:         fixed;
+  z-index:          10001;
+
+  
+  display:          flex;
+  align-items:      center;
+  justify-content:  center;
+}
+
+
+.tl::after, .tc::after, .tr::after,
+.cl::after, .cc::after, .cr::after,
+.bl::after, .bc::after, .br::after {
+  content:       '';
+  width:         8px;
+  height:        8px;
+  border-radius: 50%;
+  background:    rgba(0, 0, 0, 0.45);
+  pointer-events:none;
+  flex-shrink:   0;
+}
+
+
+.tl { top: 0;   left: 0;   }
+.tc { top: 0;   left: 50%; transform: translateX(-50%); }
+.tr { top: 0;   right: 0;  }
+
+.cl { top: 50%; left: 0;   transform: translateY(-50%); }
+.cc { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.cr { top: 50%; right: 0;  transform: translateY(-50%); }
+
+.bl { bottom: 0; left: 0;  }
+.bc { bottom: 0; left: 50%; transform: translateX(-50%); }
+.br { bottom: 0; right: 0; }
+
+
+.tl:disabled, .tc:disabled, .tr:disabled,
+.cl:disabled, .cc:disabled, .cr:disabled,
+.bl:disabled, .bc:disabled, .br:disabled {
+  background: rgb(55, 180, 55);
+  cursor:     default;
+  opacity:    0.85;
+}
+
+
+#face-guide {
+  position:       fixed;
+  left:           50%;
+  top:            50%;
+  transform:      translate(-50%, -50%);
+  width:          min(420px, 52vw);
+  height:         min(315px, 40vh);
+  border:         3px dashed rgba(255, 80, 80, 0.85);
+  border-radius:  14px;
+  pointer-events: none;
+  z-index:        9999;
+  box-shadow:     0 0 14px rgba(0, 0, 0, 0.2);
+}
+
+#face-guide-text {
+  position:       fixed;
+  left:           50%;
+  top:            calc(50% + min(175px, 23vh));
+  transform:      translateX(-50%);
+  background:     rgba(0, 0, 0, 0.55);
+  color:          #fff;
+  padding:        8px 16px;
+  border-radius:  12px;
+  font-size:      clamp(11px, 1.3vw, 15px);
+  pointer-events: none;
+  z-index:        10000;
+  white-space:    nowrap;
+}
+
+#cal-instruction {
+  position:       fixed;
+  left:           50%;
+  top:            calc(50% + min(215px, 29vh));
+  transform:      translateX(-50%);
+  background:     rgba(0, 0, 0, 0.40);
+  color:          #ffe;
+  padding:        6px 14px;
+  border-radius:  10px;
+  font-size:      clamp(10px, 1.1vw, 13px);
+  pointer-events: none;
+  z-index:        10000;
+  text-align:     center;
+}

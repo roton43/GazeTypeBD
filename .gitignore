@@ -1,0 +1,28 @@
+# === DATA EXCLUSION (CRITICAL) ===
+data/
+*.csv
+*.jsonl
+*.webm
+*.mp4
+*.txt
+!requirements.txt
+
+# === PYTHON & VIRTUAL ENV ===
+my_venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# === IDE & OS ===
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Ignore large TTS and ML models
+models/piper/*.onnx
+models/piper/*.json
+*.onnx
+*.pt
+*.h5

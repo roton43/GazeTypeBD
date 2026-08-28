@@ -1,0 +1,312 @@
+
+:root {
+  --edge-x: clamp(6px, 1.5vw, 20px);
+  --safe-y: clamp(4px, 0.8vh, 10px);
+  
+  --key-green: #90e80b;
+  --key-green-dark: #7ad109;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+
+body {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh; 
+  overflow: hidden;
+
+  font-family: 'Segoe UI', system-ui, Arial, sans-serif;
+  font-weight: 700;
+  background: linear-gradient(160deg, #e8eaec 0%, #dce0e4 100%);
+
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  
+  padding: var(--safe-y) 0;
+}
+
+.top,
+.center,
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  flex: 0 0 auto; 
+}
+
+
+.top > button:first-child,
+.center > button:first-child,
+.bottom > button:first-child {
+  margin-left: calc(-1 * var(--edge-x));
+}
+
+.top > button:last-child,
+.center > button:last-child,
+.bottom > button:last-child {
+  margin-right: calc(-1 * var(--edge-x));
+}
+
+
+.btn-af,
+.btn-gl,
+.btn-mr,
+.btn-sx,
+.btn-yz,
+.btn-dlt {
+  width: clamp(150px, 50vw, 490px); 
+  height: clamp(90px, 30vh, 350px);
+
+  border-radius: 999px;
+  font-size: clamp(28px, 4.5vw, 72px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+
+  background: linear-gradient(145deg, var(--key-green), var(--key-green-dark));
+  color: #1a1a1a;
+  border: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  box-shadow:
+    0 6px 0 var(--key-green-dark),
+    0 8px 16px rgba(0,0,0,0.15),
+    inset 0 1px 0 rgba(255,255,255,0.35);
+  
+  transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-af:hover,
+.btn-gl:hover,
+.btn-mr:hover,
+.btn-sx:hover,
+.btn-yz:hover,
+.btn-dlt:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow:
+    0 8px 0 var(--key-green-dark),
+    0 12px 24px rgba(0,0,0,0.18),
+    inset 0 1px 0 rgba(255,255,255,0.4);
+}
+
+.btn-af:active,
+.btn-gl:active,
+.btn-mr:active,
+.btn-sx:active,
+.btn-yz:active,
+.btn-dlt:active {
+  transform: translateY(4px) scale(0.98);
+  box-shadow:
+    0 2px 0 var(--key-green-dark),
+    0 4px 8px rgba(0,0,0,0.12),
+    inset 0 2px 4px rgba(0,0,0,0.1);
+}
+
+
+button.active {
+  background: linear-gradient(145deg, #a8f02e, var(--key-green));
+  box-shadow:
+    0 0 30px rgba(14,165,233,0.6),
+    0 6px 0 var(--key-green-dark),
+    inset 0 0 12px rgba(14,165,233,0.25);
+  transform: scale(1.08);
+}
+
+button.expanded:not(.btn-save) {
+  background: rgba(14,165,233,0.15);
+  color: #d9380e;
+}
+
+
+.webgazer-container {
+  width: clamp(160px, 34vw, 400px);
+  height: clamp(160px, 28vh, 380px);
+
+  border-radius: 24px;
+  overflow: hidden;
+
+  background: #0a0a0a;
+  border: 3px solid rgba(255,80,80,0.8);
+  box-shadow:
+    0 0 24px rgba(255,80,80,0.25),
+    0 8px 24px rgba(0,0,0,0.3);
+
+  position: relative;
+  flex-shrink: 0;
+}
+
+.webgazer-container video,
+.webgazer-container canvas,
+.webgazer-container div {
+  position: absolute !important;
+  inset: 0 !important;
+}
+
+.webgazer-container video,
+.webgazer-container canvas {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.webgazer-container canvas {
+  transform: scaleX(-1) !important;
+}
+
+
+.input {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.2vw, 14px);
+  flex-shrink: 0;
+}
+
+input[type="text"] {
+  width: clamp(180px, 24vw, 300px);
+  height: clamp(38px, 5.5vh, 52px);
+
+  padding: 8px 16px;
+  font-size: clamp(15px, 1.8vw, 20px);
+  font-weight: 600;
+
+  border-radius: 14px;
+  border: 2px solid #c4c9ce;
+  background: #fff;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,0.06);
+  
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+input[type="text"]:focus {
+  outline: none;
+  border-color: var(--key-green);
+  box-shadow: 
+    inset 0 2px 6px rgba(0,0,0,0.06),
+    0 0 0 3px rgba(144,232,11,0.2);
+}
+
+.btn-save {
+  display: none;
+}
+
+
+#word-to-type {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+
+  background: rgba(15, 20, 25, 0.78);
+  color: #fff;
+
+  padding: 10px 22px;
+  border-radius: 18px;
+
+  z-index: 12000;
+  text-align: center;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+#target-word {
+  color: #ffdd05;
+  font-size: clamp(18px, 2.2vw, 28px);
+  display: block;
+  margin-top: 2px;
+}
+
+#progress-text {
+  font-size: clamp(11px, 1.2vw, 14px);
+  opacity: 0.85;
+  margin-top: 4px;
+}
+
+
+#bangla-preview {
+  position: fixed;
+  bottom: clamp(90px, 14vh, 160px);
+  left: 50%;
+  transform: translateX(-50%);
+  
+  font-size: clamp(1.6rem, 3.5vw, 2.8rem);
+  font-weight: bold;
+  color: #0055aa;
+  text-align: center;
+  min-height: 50px;
+  font-family: 'Noto Sans Bengali', sans-serif;
+  z-index: 11000;
+  
+  text-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  pointer-events: none;
+}
+
+
+#tts-flash {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0, 130, 60, 0.93);
+  color: #fff;
+  padding: clamp(14px, 2vh, 22px) clamp(28px, 4vw, 52px);
+  border-radius: 24px;
+  font-size: clamp(18px, 2.8vw, 40px);
+  font-weight: bold;
+  z-index: 14000;
+  pointer-events: none;
+  text-align: center;
+  white-space: pre-wrap;
+  max-width: 82vw;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,0.1);
+
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+#tts-flash.visible { 
+  opacity: 1; 
+}
+
+
+@media (max-height: 560px) {
+  .btn-af, .btn-gl, .btn-mr, .btn-sx, .btn-yz, .btn-dlt {
+    height: clamp(55px, 16vh, 140px);
+    font-size: clamp(22px, 3.5vw, 44px);
+  }
+  
+  .webgazer-container {
+    height: clamp(110px, 22vh, 240px);
+    width: clamp(130px, 30vw, 280px);
+  }
+  
+  #bangla-preview {
+    bottom: clamp(70px, 12vh, 120px);
+    font-size: 1.4rem;
+  }
+}
+
+@media (max-width: 420px) {
+  :root {
+    --edge-x: 4px;
+  }
+  
+  .btn-af, .btn-gl, .btn-mr, .btn-sx, .btn-yz, .btn-dlt {
+    width: clamp(100px, 36vw, 180px);
+  }
+  
+  input[type="text"] {
+    width: clamp(140px, 30vw, 200px);
+  }
+}

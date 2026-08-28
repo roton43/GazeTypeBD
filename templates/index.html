@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Eye Typing</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}">
+
+
+  <script>
+    (function () {
+      if (!window.FaceMesh) return;
+
+      const OriginalFaceMesh = window.FaceMesh;
+
+      window.FaceMesh = function (config = {}) {
+        return new OriginalFaceMesh({
+          ...config,
+          locateFile: (file) =>
+            "https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/" + file
+        });
+      };
+
+      window.FaceMesh.prototype = OriginalFaceMesh.prototype;
+    })();
+  </script>
+
+ 
+  <script src="https://webgazer.cs.brown.edu/webgazer.js"></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+
+<body>
+
+  <div class="top">
+    <button class="btn-af">A–F</button>
+    <button class="btn-gl">G–L</button>
+  </div>
+
+  <div class="center">
+    <button class="btn-mr">M–R</button>
+    <div class="webgazer-container" id="webgazer-center"></div>
+    <button class="btn-sx">S–X</button>
+  </div>
+
+  <div class="bottom">
+    <button class="btn-yz">Y–Z?.,!</button>
+
+    <div class="input">
+      <input type="text" id="typed-text" placeholder="Text" readonly>
+      <button class="btn-save">Next</button>
+    </div>
+
+    <button class="btn-dlt">DEL</button>
+  </div>
+
+  <div id="bangla-preview" 
+     style="font-size: 2.8rem; font-weight: bold; color: #0066cc; 
+            text-align: center; margin: 15px 0; min-height: 70px; 
+            font-family: 'Noto Sans Bengali', sans-serif;">
+</div>
+
+  <div id="word-to-type">
+    <div>
+      <span>Word to Type:</span>
+      <span id="target-word">---</span>
+    </div>
+    <div id="progress-text">(0 / 0)</div>
+  </div>
+
+  <script src="{{ url_for('static', filename='index.js') }}"></script>
+</body>
+</html>

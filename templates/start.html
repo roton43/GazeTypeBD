@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eye Typing Data Collection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='start.css') }}">
+</head>
+<body>
+  <div class="data-input">
+    <form method="POST"> 
+      <div class="div-name">
+        <label for="name" class="label-name">
+          Name: <input type="text" class="input-name" name="name" required>
+        </label>
+      </div>
+
+      <div class="div-id">
+        <label for="" class="label-id">
+          ID: <input type="number" class="input-id" name="id" required>
+        </label>
+      </div>
+
+      <div class="div-age">
+        <label for="" class="label-age">
+          Age: <input type="number" class="input-age" name="age" required>
+        </label>
+      </div>
+
+      <div class="div-gender">
+        <span class="label-left">Gender:</span>
+        <div class="radio-group">
+          <input type="radio" name="gender" value="Male" id="male" required>
+          <label for="male">Male</label>
+
+          <input type="radio" name="gender" value="Female" id="female" required>
+          <label for="female">Female</label>
+        </div>
+      </div>
+
+      <div class="div-glass">
+        <span class="label-left">Have Glass?</span>
+        <div class="radio-group">
+          <input type="radio" name="glass" value="Yes" id="glass-yes" required>
+          <label for="glass-yes">Yes</label>
+
+          <input type="radio" name="glass" value="No" id="glass-no" required>
+          <label for="glass-no">No</label>
+        </div>
+      </div>
+
+      <div class="div-eye">
+        <label class="label-eye">
+          Vision:
+          <select name="vision" id="vision" required>
+            <option value="Normal">Normal</option>
+            <option value="Myopia">Myopia</option>
+            <option value="Hyperopia">Hyperopia</option>
+            <option value="Astigmatism">Astigmatism</option>
+            <option value="Presbyopia">Presbyopia</option>
+          </select>
+        </label>
+      </div>
+
+      <label>
+        Typing Mode:
+        <select name="mode">
+          <option value="steady" selected>Steady (Recommended)</option>
+          <option value="fast">Fast</option>
+        </select>
+      </label>
+
+      <div class="input-submit">
+        <button class="btn-sumbit" type="submit">Submit</button>
+      </div>
+    </form>
+  </div>
+  <script src="{{ url_for('static', filename='start.js') }}"></script>
+</body>
+</html>
