@@ -43,4 +43,4 @@ std-msgs==4.9.1
 std-srvs==4.9.1
 turtlesim==1.4.3
 unique-identifier-msgs==2.2.1
-Werkzeug==3.1.4
+Werkzeug==3.1.6
